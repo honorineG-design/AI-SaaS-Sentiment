@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>API Playground - HG SentimentAI</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<nav class="navbar"><a href="index.html" class="brand">&#x1F9E0; SentimentAI</a><div id="navLinks" class="nav-links"></div><div id="userMenu"></div></nav>
+<div class="container">
+  <div class="row">
+    <div class="col-6">
+      <div class="card">
+        <div class="card-header">&#x1F9E0; HG SentimentAI API Playground</div>
+        <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+          <span class="ktag">POST</span><span style="color:#8b949e;font-family:monospace;">/v1/sentiment</span>
+        </div>
+        <div class="form-group"><label>Request Body (JSON)</label><textarea id="requestBody" class="form-control" style="min-height:80px;font-family:monospace;font-size:0.85rem;">{"text": "This product is absolutely amazing and exceeded all my expectations!"}</textarea></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button onclick="sendRequest()" class="btn btn-primary">&#x1F504; Send Request</button>
+          <button onclick="document.getElementById('requestBody').value = `{\"text\": \"${['Terrible quality, completely useless and waste of money','It was okay, nothing special but does the job','Outstanding service and fantastic quality, highly recommend!'][Math.floor(Math.random()*3)]}\"}`" class="btn btn-outline btn-sm">&#x1F3B2; Random</button>
+        </div>
+      </div>
+      <div class="alert alert-info" style="font-size:0.85rem;"><strong>&#x1F4DD; Student Task:</strong> Define SaaS KPIs: Monthly Active Users (MAU), Prediction Requests, Retention Rate, and API Call Volume. Track these in the Admin dashboard and calculate revenue per user.</div>
+    </div>
+    <div class="col-6">
+      <div class="card">
+        <div class="card-header">&#x1F4E1; Response</div>
+        <div id="responseArea" class="api-console" style="min-height:220px;">{<br>  "status": "ready",<br>  "message": "Send a request to see the response"<br>}</div>
+      </div>
+      <div class="card" style="margin-top:4px;">
+        <div class="card-header">&#x1F4DD; Code Samples</div>
+        <div style="font-size:0.85rem;line-height:1.6;">
+          <div><strong style="color:#f0f6fc;">cURL</strong><br><span style="color:#8b949e;">curl -X POST https://api.sentimentai.com/v1/sentiment \<br>&nbsp;&nbsp;-H "Authorization: Bearer YOUR_API_KEY" \<br>&nbsp;&nbsp;-H "Content-Type: application/json" \<br>&nbsp;&nbsp;-d '{"text": "Great product!"}'</span></div>
+          <div style="margin-top:8px;"><strong style="color:#f0f6fc;">Python</strong><br><span style="color:#8b949e;">import requests<br>resp = requests.post(<br>&nbsp;&nbsp;"https://api.sentimentai.com/v1/sentiment",<br>&nbsp;&nbsp;headers={"Authorization": "Bearer YOUR_API_KEY"},<br>&nbsp;&nbsp;json={"text": "Great product!"}<br>)<br>print(resp.json())</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="footer">HG SentimentAI SaaS Platform &copy; 2026</div>
+<script src="js/app.js"></script>
+<script src="js/model_data.js"></script>
+<script src="js/model.js"></script>
+<script>
+if (!APP.requireAuth()) {}
+function sendRequest() {
+  const cur = APP.getCurrent();
+  try {
+    const body = JSON.parse(document.getElementById('requestBody').value);
+    if (!body.text) { document.getElementById('responseArea').innerHTML = '<span class="err">{"error": "Missing text field in request body"}</span>'; return; }
+    const usage = SAAS.checkUsageLimit(cur.id);
+    const limit = SAAS.getLimit(cur.id);
+    if (limit > 0 && usage.count >= limit) {
+      document.getElementById('responseArea').innerHTML = '<span class="err">{"error": "Monthly API limit exceeded. Upgrade your plan at Pricing."}</span>';
+      return;
+    }
+    const result = SAAS.predict(body.text);
+    SAAS.logUsage(cur.id);
+    APP.logActivity(cur.id, 'api_call', { text: body.text, sentiment: result.sentiment, confidence: result.confidence });
+    const resp = {
+      status: 'success',
+      text: body.text,
+      sentiment: result.sentiment,
+      confidence: result.confidence + '%',
+      probabilities: {
+        positive: (result.probabilities[2]*100).toFixed(1) + '%',
+        neutral: (result.probabilities[1]*100).toFixed(1) + '%',
+        negative: (result.probabilities[0]*100).toFixed(1) + '%'
+      },
+      api_calls_remaining: limit > 0 ? (limit - usage.count - 1) : 'unlimited'
+    };
+    document.getElementById('responseArea').innerHTML = JSON.stringify(resp, null, 2)
+      .replace(/"([^"]+)":/g, '"<span class="req">$1</span>":')
+      .replace(/"(success|positive|neutral|negative)"/g, '"<span class="res">$1</span>"')
+      .replace(/"error"/g, '"<span class="err">error</span>"');
+  } catch(e) {
+    document.getElementById('responseArea').innerHTML = '<span class="err">{"error": "Invalid JSON in request body"}</span>';
+  }
+}
+</script>
+</body>
+</html>

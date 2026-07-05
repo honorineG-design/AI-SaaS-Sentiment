@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin - HG SentimentAI</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+</head>
+<body>
+<nav class="navbar"><a href="index.html" class="brand">&#x1F9E0; HG SentimentAI</a><div id="navLinks" class="nav-links"></div><div id="userMenu"></div></nav>
+<div class="container">
+  <h3 style="color:#f0f6fc;margin-bottom:16px;">&#x1F6E1;&#xFE0F; Admin Dashboard</h3>
+  <div class="row" id="adminStats"></div>
+  <div class="row" style="margin-top:8px;">
+    <div class="col-6"><div class="card"><div class="card-header">&#x1F465; Users &amp; Plans</div><div id="usersBody" style="max-height:300px;overflow-y:auto;"></div></div></div>
+    <div class="col-6"><div class="card"><div class="card-header">&#x1F4C8; API Calls Over Time</div><div id="apiChart" style="height:250px;"></div></div></div>
+  </div>
+  <div class="row" style="margin-top:4px;">
+    <div class="col-6"><div class="card"><div class="card-header">&#x1F4B5; Revenue Simulation</div><div id="revenueBody"></div></div></div>
+    <div class="col-6"><div class="card"><div class="card-header">&#x1F4CB; Activity Log</div><div id="logBody" style="max-height:300px;overflow-y:auto;"></div></div></div>
+  </div>
+  <div class="card"><div class="card-header">&#x26A0;&#xFE0F; Deployment Checklist</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;font-size:0.85rem;">
+      <div style="background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;"><strong style="color:#3fb950;">&#x2705; Docker</strong><br><span style="color:#8b949e;">Build: docker build -t sentimentai .<br>Run: docker run -p 80:80 sentimentai</span></div>
+      <div style="background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;"><strong style="color:#3fb950;">&#x2705; CI/CD</strong><br><span style="color:#8b949e;">GitHub Actions: test, build, deploy to staging, then production on merge to main.</span></div>
+      <div style="background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;"><strong style="color:#3fb950;">&#x2705; Render/AWS</strong><br><span style="color:#8b949e;">Deploy to Render web service or AWS ECS. Set env vars, configure health check at /health.</span></div>
+    </div>
+  </div>
+</div>
+<div class="footer">HG SentimentAI SaaS Platform &copy; 2026</div>
+<script src="js/app.js"></script>
+<script src="js/model_data.js"></script>
+<script src="js/model.js"></script>
+<script>
+if (!APP.requireAdmin()) {}
+document.addEventListener('DOMContentLoaded', () => {
+  const users = APP.getUsers();
+  const activity = APP.getActivity();
+  const apiCalls = activity.filter(a => a.action === 'api_call');
+  const logins = activity.filter(a => a.action === 'login');
+  const activeUsers = new Set(apiCalls.map(a => a.userId)).size;
+  const totalCalls = apiCalls.length;
+  const planDist = {}; users.forEach(u => { const p = u.plan || 'Free'; planDist[p] = (planDist[p]||0)+1; });
+  const revenue = Object.entries(planDist).reduce((s, [plan, count]) => {
+    const p = MODEL_DATA.plans.find(p => p.name === plan);
+    const price = p ? parseFloat(p.price.replace('$','')) : 0;
+    return s + price * count;
+  }, 0);
+  document.getElementById('adminStats').innerHTML = `
+    <div class="col-3"><div class="card stat-card" style="border-color:#bc8cff;"><div class="value" style="color:#bc8cff;">${users.length}</div><div class="label">Total Users</div></div></div>
+    <div class="col-3"><div class="card stat-card" style="border-color:#58a6ff;"><div class="value" style="color:#58a6ff;">${activeUsers}</div><div class="label">Active Users (MAU)</div></div></div>
+    <div class="col-3"><div class="card stat-card" style="border-color:#3fb950;"><div class="value" style="color:#3fb950;">${APP.formatNumber(totalCalls)}</div><div class="label">Total API Calls</div></div></div>
+    <div class="col-3"><div class="card stat-card" style="border-color:#d29922;"><div class="value" style="color:#d29922;">$${revenue}</div><div class="label">Monthly Revenue (MRR)</div></div></div>
+  `;
+  document.getElementById('usersBody').innerHTML = `<table><thead><tr><th>Username</th><th>Plan</th><th>API Key</th><th>API Calls</th></tr></thead><tbody>${
+    users.map(u => {
+      const cnt = apiCalls.filter(a => a.userId === u.id).length;
+      return `<tr><td><small>${u.username}</small></td><td><span class="badge ${(u.plan||'Free')==='Free'?'badge-info':(u.plan||'')==='Pro'?'badge-pro':'badge-warning'}">${u.plan||'Free'}</span></td><td><small style="font-family:monospace;color:#484f58;">${(u.apiKey||'').slice(0,16)}...</small></td><td><small>${cnt}</small></td></tr>`;
+    }).join('')
+  }</tbody></table>`;
+  const byDate = {}; apiCalls.forEach(a => { const d = a.date.slice(0,10); byDate[d] = (byDate[d]||0)+1; });
+  const dates = Object.keys(byDate).sort();
+  Plotly.newPlot('apiChart', [{x: dates, y: dates.map(d => byDate[d]), type: 'scatter', mode: 'lines+markers', line: {color: '#bc8cff', shape: 'spline'}, fill: 'tozeroy', fillcolor: 'rgba(188,140,255,0.1)', hovertemplate: '%{x}<br>%{y} calls<extra></extra>'}], {
+    paper_bgcolor: '#161b22', plot_bgcolor: '#161b22', font: {color: '#8b949e'}, xaxis: {gridcolor: '#21262d'}, yaxis: {gridcolor: '#21262d', title: 'Calls'}, margin: {l: 40, r: 20, t: 10, b: 40}
+  }, {responsive: true, displayModeBar: false});
+  document.getElementById('revenueBody').innerHTML = `<table><thead><tr><th>Plan</th><th>Users</th><th>Price</th><th>Revenue</th></tr></thead><tbody>${
+    MODEL_DATA.plans.map(p => {
+      const count = planDist[p.name] || 0;
+      const rev = count * parseFloat(p.price.replace('$',''));
+      return `<tr><td><span class="badge ${p.name==='Free'?'badge-info':p.name==='Pro'?'badge-pro':'badge-warning'}">${p.name}</span></td><td><small>${count}</small></td><td><small>${p.price}</small></td><td><small>$${rev}</small></td></tr>`;
+    }).join('')
+  }<tr style="font-weight:700;color:#f0f6fc;"><td>Total</td><td>${users.length}</td><td></td><td>$${revenue}</td></tr></tbody></table>`;
+  const logs = activity.slice(-50).reverse();
+  document.getElementById('logBody').innerHTML = logs.length === 0
+    ? '<div style="text-align:center;padding:20px;color:#8b949e;">No activity</div>'
+    : logs.map(l => `<div style="padding:4px 0;border-bottom:1px solid #21262d;display:flex;justify-content:space-between;font-size:0.8rem;"><span><span class="badge ${l.action === 'api_call' ? 'badge-info' : 'badge-warning'}">${l.action}</span> by ${l.userId.slice(0,8)}</span><small style="color:#484f58;">${APP.formatDate(l.date)}</small></div>`).join('');
+});
+</script>
+</body>
+</html>

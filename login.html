@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign In - HG SentimentAI</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<nav class="navbar"><a href="index.html" class="brand">&#x1F9E0; HG SentimentAI</a><div id="navLinks" class="nav-links"><a href="index.html">Home</a></div></nav>
+<div class="container">
+  <div class="card login-form">
+    <h2>&#x1F464; Sign In to SentimentAI</h2>
+    <div id="loginError" class="alert alert-danger" style="display:none;margin-bottom:12px;"></div>
+    <form id="loginForm">
+      <div class="form-group"><label>Username</label><input type="text" id="username" class="form-control" required placeholder="Enter your username"></div>
+      <div class="form-group"><label>Password</label><input type="password" id="password" class="form-control" required placeholder="Enter your password"></div>
+      <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:10px;">Sign In</button>
+      <p style="text-align:center;margin-top:12px;color:#8b949e;font-size:0.85rem;">Demo: <strong>admin</strong> / <strong>admin123</strong> or <strong>startup</strong> / <strong>pass123</strong></p>
+    </form>
+  </div>
+</div>
+<div class="footer">HG SentimentAI SaaS Platform &copy; 2026</div>
+<script src="js/app.js"></script>
+<script src="js/model_data.js"></script>
+<script>
+function ensureDefaultUsers() {
+  const params = new URLSearchParams(window.location.search);
+  const planParam = params.get('plan') || 'Free';
+  let users = APP.getUsers();
+  if (!users.find(u => u.username === 'admin')) { users.push({ id: APP.generateId(), username: 'admin', password: 'admin123', role: 'admin', plan: 'Enterprise', apiKey: 'sk-enterprise-' + APP.generateId(), created_at: new Date().toISOString() }); }
+  if (!users.find(u => u.username === 'startup')) { users.push({ id: APP.generateId(), username: 'startup', password: 'pass123', role: 'user', plan: planParam, apiKey: 'sk-' + APP.generateId(), created_at: new Date().toISOString() }); }
+  APP.setUsers(users);
+  if (planParam && planParam !== 'Free') {
+    document.querySelector('.login-form h2').textContent = 'Sign In - ' + planParam + ' Plan';
+  }
+}
+document.addEventListener('DOMContentLoaded', ensureDefaultUsers);
+document.getElementById('loginForm').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const u = APP.getUsers().find(u => u.username === document.getElementById('username').value.trim() && u.password === document.getElementById('password').value.trim());
+  if (u) {
+    APP.logActivity(u.id, 'login', { plan: u.plan });
+    APP.setCurrent({ id: u.id, username: u.username, role: u.role, plan: u.plan, apiKey: u.apiKey || 'sk-' + APP.generateId() });
+    window.location.href = 'dashboard.html';
+  } else {
+    document.getElementById('loginError').textContent = 'Invalid credentials. Try admin/admin123';
+    document.getElementById('loginError').style.display = 'block';
+  }
+});
+</script>
+</body>
+</html>
